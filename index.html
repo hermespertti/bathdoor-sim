@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bathroom Make-Up Air + Stink Simulator</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--edge:#2d333b;--txt:#c9d1d9;--dim:#8b949e;--acc:#58a6ff;--red:#f85149;--green:#3fb950}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column;height:100vh}
+header{padding:10px 16px;border-bottom:1px solid var(--edge);background:var(--panel)}
+header h1{margin:0;font-size:16px;font-weight:600}
+header p{margin:4px 0 0;font-size:12px;color:var(--dim)}
+#app{flex:1;display:flex;min-height:0}
+aside{width:290px;min-width:290px;background:var(--panel);border-right:1px solid var(--edge);padding:12px;overflow-y:auto}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:12px;min-width:0}
+canvas{width:100%;max-width:860px;height:auto;background:#0a0e14;border:1px solid var(--edge);border-radius:8px;cursor:crosshair;touch-action:none}
+.group{margin-bottom:14px}
+.group>label{display:block;font-size:12px;color:var(--dim);margin-bottom:5px}
+.group b{color:var(--txt)}
+select,input[type=range]{width:100%}
+select{background:#0d1117;color:var(--txt);border:1px solid var(--edge);border-radius:6px;padding:6px}
+input[type=range]{accent-color:var(--acc);height:22px}
+.row2{display:flex;gap:10px}
+.row2>div{flex:1}
+.row2 label{font-size:11px;color:var(--dim)}
+.btns{display:flex;gap:8px;margin-bottom:12px}
+button{background:#21262d;color:var(--txt);border:1px solid var(--edge);border-radius:6px;padding:8px;cursor:pointer;font:inherit}
+.btns button:hover,.presets button:hover{border-color:var(--acc);color:var(--acc)}
+#fartBtn{width:100%;margin-bottom:12px;font-size:15px;font-weight:700;color:#d4e157;border-color:#4a5a2a}
+#fartBtn:hover{background:#2a3413;border-color:#d4e157}
+#fartBtn:active{transform:translateY(1px)}
+.presets label{display:block;font-size:12px;color:var(--dim);margin-bottom:5px}
+.presets button{width:100%;margin-bottom:6px}
+.readout{background:#0d1117;border:1px solid var(--edge);border-radius:8px;padding:10px;margin-bottom:12px}
+.readout .lbl{font-size:11px;color:var(--dim)}
+.readout .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat{display:flex;justify-content:space-between;font-size:12px;padding:2px 0}
+.stat b{font-variant-numeric:tabular-nums}
+.note{font-size:11px;color:var(--dim);line-height:1.5}
+.hint{margin-top:8px;font-size:12px;color:var(--dim);text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚽 Bathroom Make-Up Air — with a Breathing Person</h1>
+  <p>2D Navier–Stokes CFD. The fan exhausts; make-up air in through the door. A person breathes — and can let one rip. Watch where the stink goes.</p>
+</header>
+<div id="app">
+  <aside>
+    <div class="readout">
+      <div class="lbl">pressure differential</div>
+      <div class="big" id="dp">—</div>
+      <div style="display:flex;gap:14px;margin-top:8px">
+        <div><div class="lbl">make-up flow</div><div id="q" style="font:600 13px ui-monospace,monospace">—</div></div>
+        <div><div class="lbl">free area</div><div id="area" style="font:600 13px ui-monospace,monospace">—</div></div>
+      </div>
+      <div style="margin-top:8px;border-top:1px solid var(--edge);padding-top:8px">
+        <div class="stat"><span>💩 stink still in room</span><b id="stinkRoom">0%</b></div>
+        <div class="stat"><span>💨 escaped to corridor</span><b id="stinkCorr">0%</b></div>
+      </div>
+    </div>
+    <button id="fartBtn">💨 LET IT RIP &nbsp;<small>(F)</small></button>
+    <div class="group">
+      <label>Door style</label>
+      <select id="style">
+        <option value="undercut">Undercut (gap at base)</option>
+        <option value="grille">Grille (louvered door)</option>
+        <option value="sealed">Sealed (no make-up air)</option>
+      </select>
+    </div>
+    <div class="group" id="gapGroup">
+      <label>Undercut gap height — <b id="gapVal">12 cm</b></label>
+      <input type="range" id="gap" min="1" max="25" value="12">
+    </div>
+    <div class="group" id="grilleGroup" style="display:none">
+      <label>Grille open area — <b id="openVal">45 %</b></label>
+      <input type="range" id="open" min="5" max="90" value="45">
+    </div>
+    <div class="group" id="grilleOffGroup" style="display:none">
+      <label>Grille height (from floor) — <b id="offVal">0 cm</b></label>
+      <input type="range" id="off" min="0" max="140" value="0">
+    </div>
+    <div class="group">
+      <label>Exhaust fan position <i>(or drag it in the room)</i></label>
+      <div class="row2">
+        <div><label>horiz. — <b id="fxVal">6 %</b></label><input type="range" id="fx" min="5" max="90" value="6"></div>
+        <div><label>vert. — <b id="fyVal">15 %</b></label><input type="range" id="fy" min="5" max="95" value="15"></div>
+      </div>
+    </div>
+    <div class="group">
+      <label>Fan strength — <b id="fanVal">65 %</b></label>
+      <input type="range" id="fan" min="0" max="100" value="65">
+    </div>
+    <div class="group" style="margin-bottom:12px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="dye" checked style="width:auto"> corridor make-up air tracers
+      </label>
+    </div>
+    <div class="btns">
+      <button id="pause">Pause</button>
+      <button id="reset">Reset flow</button>
+    </div>
+    <div class="presets">
+      <label>Presets (from the diagram)</label>
+      <button data-p="u">Door undercut · ΔP −15 Pa</button>
+      <button data-p="g">Door grille · ΔP −5 Pa</button>
+      <button data-p="s">Sealed — fan starves</button>
+    </div>
+    <div class="note">
+      The lesson: a small opening needs a big ΔP to pass the same make-up flow — the room sits deeper
+      in negative pressure and the make-up jet is thin and fast. A grille gives the fan a big free area,
+      so the same flow happens at a small ΔP with a calm, distributed supply. Sealed: no make-up air,
+      the room just circulates — and whatever the person produces stays.
+    </div>
+  </aside>
+  <main>
+    <div style="width:100%;max-width:860px">
+      <canvas id="cv" width="768" height="576"></canvas>
+      <div class="hint">Drag the fan anywhere in the bathroom · press <b>F</b> (or the button) · stink = green, breath = cyan, make-up air = blue tracers</div>
+    </div>
+  </main>
+</div>
+<script>
+'use strict';
+window.__errs = [];
+window.onerror = (m, s, l) => { window.__errs.push(m + ' @' + l); };
+
+/* ================= grid & state ================= */
+const W = 128, H = 96, DX = 0.025;   // 2.5 cm per cell  -> room 3.2 x 2.4 m
+const DT = 1 / 120;                  // substep seconds
+const SUB = 2;                       // substeps per frame
+const DOOR_X = 92;                   // door column (room = x < DOOR_X, corridor = right)
+const ITER = 40;                     // pressure solver iterations
+const RHO = 1.2, CD = 0.65;          // air, orifice coefficient
+const VMAX = 8.0;                    // fan sink max pull (grid units/s)
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const off = document.createElement('canvas'); off.width = W; off.height = H;
+const offCtx = off.getContext('2d');
+const img = offCtx.createImageData(W, H);
+
+let u = new Float32Array(W * H), v = new Float32Array(W * H);
+let u0 = new Float32Array(W * H), v0 = new Float32Array(W * H);
+let p = new Float32Array(W * H), div = new Float32Array(W * H);
+let curl = new Float32Array(W * H);
+let dye = new Float32Array(W * H), dye0 = new Float32Array(W * H);
+let stink = new Float32Array(W * H), stink0 = new Float32Array(W * H);
+let breath = new Float32Array(W * H), breath0 = new Float32Array(W * H);
+let solid = new Uint8Array(W * H);
+
+const cfg = { style: 'undercut', gapCm: 12, grilleOpen: 0.45, grilleOffCm: 0,
+              fanX: 0.06, fanY: 0.15, fan: 0.65, dyeOn: true, paused: false };
+
+const person = { x: 16, breathPhase: 0, fartT: 0 };
+
+const cell = (x, y) => y * W + x;
+
+/* ================= geometry ================= */
+function setRect(x0, y0, x1, y1) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+    if (x >= 0 && x < W && y >= 0 && y < H) solid[cell(x, y)] = 1;
+}
+function doorOpen() {
+  // rows (y) at the door column that are open to flow
+  const out = [];
+  if (cfg.style === 'sealed') return out;
+  if (cfg.style === 'undercut') {
+    const gap = Math.max(1, Math.round(cfg.gapCm * 0.01 / DX));
+    for (let y = H - 1; y >= H - gap; y--) out.push(y);
+  } else {
+    // grille: a band of slats, lower part open
+    const bandH = 30;
+    const bandBottom = H - 1 - Math.round(cfg.grilleOffCm * 0.01 / DX);
+    const bandTop = Math.max(1, bandBottom - bandH + 1);
+    const open = Math.round(bandH * cfg.grilleOpen);
+    for (let y = bandBottom - open + 1; y <= bandBottom; y++) out.push(y);
+  }
+  return out;
+}
+function rebuild() {
+  solid.fill(0);
+  setRect(0, 0, W - 1, 0);         // ceiling
+  setRect(0, H - 1, W - 1, H - 1); // floor
+  setRect(0, 1, 0, H - 2);         // left wall
+  setRect(W - 1, 1, W - 1, H - 2); // right wall (corridor side, keeps dye reservoir closed)
+  setRect(3, H - 23, 9, H - 4);    // toilet tank
+  setRect(11, H - 14, 23, H - 5);  // toilet bowl
+  // door: solid except at open rows
+  const open = new Set(doorOpen());
+  for (let y = 1; y < H - 1; y++)
+    if (!open.has(y)) solid[cell(DOOR_X, y)] = 1;
+  // zero velocity in solids
+  zeroSolids();
+}
+function zeroSolids() {
+  for (let id = 0; id < W * H; id++) if (solid[id]) { u[id] = 0; v[id] = 0; }
+}
+function fanPos() {
+  const x = Math.round(4 + (DOOR_X - 7) * cfg.fanX);
+  const y = Math.round(2 + (H - 4) * cfg.fanY);
+  return { x, y: Math.min(H - 3, Math.max(1, y)) };
+}
+
+/* ================= forces ================= */
+function addForces() {
+  // fan sink: pull nearby air in, strong inward bias
+  if (cfg.fan > 0) {
+    const f = fanPos(), R = 9;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const id = j * W + i;
+      if (solid[id]) continue;
+      const dx = i - f.x, dy = j - f.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < R * R) {
+        const s = 1 - Math.sqrt(d2) / R;
+        const k = cfg.fan * VMAX * s * s;
+        u[id] += (-dx * k * DT) / (Math.sqrt(d2) + 0.5);
+        v[id] += (-dy * k * DT) / (Math.sqrt(d2) + 0.5);
+      }
+    }
+  }
+  // make-up air corridor tracers
+  if (cfg.dyeOn) {
+    for (const oy of doorOpen())
+      for (let i = DOOR_X + 1; i < DOOR_X + 4; i++)
+        dye[cell(i, oy)] += 40 * DT;
+  }
+  // person breathing: exhalation pulse
+  person.breathPhase += DT;
+  const cycle = 4.0;
+  const ph = (person.breathPhase % cycle) / cycle;
+  const exhal = Math.max(0, Math.sin(ph * Math.PI * 2)) ** 3;
+  if (exhal > 0.05) {
+    const hx = person.x, hy = H - 46;
+    for (let j = hy; j < hy + 4; j++) for (let i = hx - 2; i < hx + 3; i++) {
+      const id = cell(i, j);
+      if (solid[id]) continue;
+      u[id] += 12 * exhal * DT;   // forward exhal
+      breath[id] += 8 * exhal * DT;
+    }
+  }
+  // fart: burst of stink behind the person + outward kick
+  if (person.fartT > 0) {
+    person.fartT -= DT;
+    const rx = person.x - 3, ry = H - 15;
+    for (let j = ry - 2; j < ry + 2; j++) for (let i = rx - 2; i < rx + 2; i++) {
+      const id = cell(i, j);
+      if (solid[id]) continue;
+      stink[id] += 20 * DT;
+      u[id] -= 1.5 * DT * 60 * (1 - Math.abs(i - rx) / 2.5);
+      v[id] -= 0.8 * DT * 60;
+    }
+  }
+}
+
+/* ================= velocity solver (Stam) ================= */
+function setBnd(b, x) {
+  for (let i = 0; i < W; i++) {
+    x[i] = (b === 2 ? -1 : 1) * x[W + i];
+    x[(H - 1) * W + i] = (b === 2 ? -1 : 1) * x[(H - 2) * W + i];
+  }
+  for (let j = 0; j < H; j++) {
+    x[j * W] = (b === 1 ? -1 : 1) * x[j * W + 1];
+    x[j * W + W - 1] = (b === 1 ? -1 : 1) * x[j * W + W - 2];
+  }
+}
+function linSolve(b, x, y) {
+  for (let it = 0; it < ITER; it++) {
+    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const id = j * W + i;
+      if (solid[id]) continue;
+      x[id] = (y[id] + x[id - 1] + x[id + 1] + x[id - W] + x[id + W]) / 4;
+    }
+    setBnd(b, x);
+  }
+}
+function project(uu, vv) {
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+    const id = j * W + i;
+    if (solid[id]) continue;
+    div[id] = -0.5 * (uu[id + 1] - uu[id - 1] + vv[id + W] - vv[id - W]) / DX;
+    p[id] = 0;
+  }
+  setBnd(0, div); setBnd(0, p);
+  linSolve(0, p, div);
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+    const id = j * W + i;
+    if (solid[id]) continue;
+    uu[id] -= 0.5 * (p[id + 1] - p[id - 1]) / DX;
+    vv[id] -= 0.5 * (p[id + W] - p[id - W]) / DX;
+  }
+  setBnd(1, uu); setBnd(2, vv);
+}
+function advectVel() {
+  u0.set(u); v0.set(v);
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+    const id = j * W + i;
+    if (solid[id]) continue;
+    let x = i - DT * u0[id], y = j - DT * v0[id];
+    x = Math.max(0.5, Math.min(W - 1.5, x));
+    y = Math.max(0.5, Math.min(H - 1.5, y));
+    const i0 = x | 0, j0 = y | 0, i1 = Math.min(i0 + 1, W - 1), j1 = Math.min(j0 + 1, H - 1);
+    const sx = x - i0, sy = y - j0;
+    const a00 = u0[j0 * W + i0], a01 = u0[j0 * W + i1], a10 = u0[j1 * W + i0], a11 = u0[j1 * W + i1];
+    u[id] = (1 - sy) * ((1 - sx) * a00 + sx * a01) + sy * ((1 - sx) * a10 + sx * a11);
+    const b00 = v0[j0 * W + i0], b01 = v0[j0 * W + i1], b10 = v0[j1 * W + i0], b11 = v0[j1 * W + i1];
+    v[id] = (1 - sy) * ((1 - sx) * b00 + sx * b01) + sy * ((1 - sx) * b10 + sx * b11);
+  }
+  zeroSolids();
+}
+function vorticity() {
+  const eps = 0.18;
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+    const id = j * W + i;
+    curl[id] = 0.5 * (v[id + 1] - v[id - 1] - (u[id + W] - u[id - W]));
+  }
+  for (let j = 2; j < H - 2; j++) for (let i = 2; i < W - 2; i++) {
+    const id = j * W + i;
+    if (solid[id]) continue;
+    const gx = 0.5 * (Math.abs(curl[id + 1]) - Math.abs(curl[id - 1]));
+    const gy = 0.5 * (Math.abs(curl[id + W]) - Math.abs(curl[id - W]));
+    const len = Math.hypot(gx, gy) + 1e-5;
+    const c = curl[id];
+    u[id] += -eps * (gy / len) * c * DT;
+    v[id] += eps * (gx / len) * c * DT;
+  }
+}
+function velStep() {
+  addForces();
+  vorticity();
+  // drag for stability (viscous dissipation)
+  const drag = 1 - 0.004 * DT * 60;
+  for (let id = 0; id < W * H; id++) { u[id] *= drag; v[id] *= drag; }
+  advectVel();
+  project(u, v);
+  // safety clamp (grid cells/s)
+  const C = 80;
+  for (let id = 0; id < W * H; id++) {
+    const m = Math.hypot(u[id], v[id]);
+    if (m > C) { const f = C / m; u[id] *= f; v[id] *= f; }
+  }
+}
+
+/* ================= scalars ================= */
+function advectScalar(dd, dd0) {
+  dd0.set(dd);
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+    const id = j * W + i;
+    if (solid[id]) { dd[id] = 0; continue; }
+    let x = i - DT * u[id], y = j - DT * v[id];
+    x = Math.max(0.5, Math.min(W - 1.5, x));
+    y = Math.max(0.5, Math.min(H - 1.5, y));
+    const i0 = x | 0, j0 = y | 0, i1 = Math.min(i0 + 1, W - 1), j1 = Math.min(j0 + 1, H - 1);
+    const sx = x - i0, sy = y - j0;
+    const a00 = dd0[j0 * W + i0], a01 = dd0[j0 * W + i1], a10 = dd0[j1 * W + i0], a11 = dd0[j1 * W + i1];
+    dd[id] = (1 - sy) * ((1 - sx) * a00 + sx * a01) + sy * ((1 - sx) * a10 + sx * a11);
+  }
+}
+function scalarStep(dd, dd0, decay) {
+  advectScalar(dd, dd0);
+  for (let id = 0; id < W * H; id++) {
+    if (solid[id]) { dd[id] = 0; continue; }
+    dd[id] *= decay;
+    if (dd[id] < 1e-4) dd[id] = 0;
+  }
+}
+function step() {
+  velStep();
+  scalarStep(dye, dye0, 0.995);
+  scalarStep(stink, stink0, 0.9985);
+  scalarStep(breath, breath0, 0.99);
+}
+
+/* ================= measurement ================= */
+function measure() {
+  let Q = 0, A = 0;
+  const open = doorOpen();
+  for (const y of open) {
+    const id = cell(DOOR_X, y);
+    // average |u| just inside the opening (room side)
+    const vm = Math.abs(u[cell(DOOR_X - 2, y)] + u[cell(DOOR_X - 1, y)]) * 0.5;
+    Q += vm * DX * 1.0;   // m/s * m (depth 1 m) * ... per row
+    A += DX;
+  }
+  let dp = null;
+  if (A > 0) {
+    // orifice relation from the measured mean velocity through the opening
+    dp = 0.5 * RHO * Math.pow((Q / A) / CD, 2);
+  }
+  let sr = 0, sc = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const s = stink[j * W + i];
+    if (i < DOOR_X) sr += s; else sc += s;
+  }
+  return { dp, Acm2: A * 1e4, Qm3h: Math.abs(Q) * 3600, sr, sc };
+}
+
+/* ================= rendering ================= */
+const S = () => cv.width / W;
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fill();
+}
+function drawToilet() {
+  const s = S();
+  ctx.fillStyle = '#cbd5e0';
+  ctx.fillRect(3 * s, (H - 23) * s, 7 * s, 20 * s);   // tank
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(11 * s, (H - 14) * s, 13 * s, 10 * s);  // bowl
+}
+function drawDoor() {
+  const s = S();
+  const open = new Set(doorOpen());
+  ctx.fillStyle = 'rgba(160,170,190,0.95)';
+  for (let y = 1; y < H - 1; y++)
+    if (!open.has(y)) ctx.fillRect(DOOR_X * s - 1, y * s, 3, s);
+  ctx.fillStyle = 'rgba(120,200,255,0.4)';
+  for (const y of open) ctx.fillRect(DOOR_X * s - 2, y * s, 5, s);
+}
+function drawFan() {
+  const s = S();
+  const f = fanPos();
+  const X = f.x * s, Y = f.y * s, r = 11;
+  ctx.fillStyle = 'rgba(35,40,55,0.92)';
+  ctx.beginPath(); ctx.arc(X, Y, r + 3, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.translate(X, Y);
+  ctx.rotate(person.breathPhase * (1.5 + cfg.fan * 5));
+  ctx.fillStyle = '#58a6ff';
+  for (let k = 0; k < 3; k++) {
+    ctx.rotate(Math.PI * 2 / 3);
+    ctx.beginPath(); ctx.ellipse(r * 0.55, 0, r * 0.55, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#c9d1d9';
+  ctx.beginPath(); ctx.arc(X, Y, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#8b949e';
+  ctx.font = '11px system-ui';
+  ctx.fillText('fan', X - 11, Y + r + 16);
+}
+function drawPerson() {
+  const s = S();
+  const X = (person.x + 0.5) * s;
+  const yHeadTop = (H - 52) * s, yNeck = (H - 44) * s, yWaist = (H - 24) * s, yFeet = (H - 2) * s;
+  const ph = (person.breathPhase % 4.0) / 4.0;
+  const exhal = Math.max(0, Math.sin(ph * Math.PI * 2)) ** 3;
+  ctx.fillStyle = '#3182ce';                                   // legs
+  ctx.fillRect(X - 9, yWaist, 7, yFeet - yWaist);
+  ctx.fillRect(X + 2, yWaist, 7, yFeet - yWaist);
+  const tw = 24 * (1 + 0.12 * exhal);                          // torso (breathing chest)
+  ctx.fillStyle = '#48bb78';
+  rr(X - tw / 2, yNeck, tw, yWaist - yNeck, 7);
+  ctx.fillStyle = '#f6ad55';                                   // head
+  ctx.beginPath(); ctx.arc(X, (yHeadTop + yNeck) / 2, 10, 0, Math.PI * 2); ctx.fill();
+  if (exhal > 0.1) {                                           // breath puff
+    ctx.fillStyle = 'rgba(80,255,240,' + (0.3 * exhal).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(X + 14 + exhal * 8, (H - 46) * s, 5 + exhal * 7, 0, Math.PI * 2); ctx.fill();
+  }
+  if (person.fartT > 0) {                                      // fart cloud
+    ctx.fillStyle = 'rgba(140,255,80,0.5)';
+    ctx.beginPath(); ctx.arc(X - 14, (H - 15) * s, 8, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function render() {
+  const data = img.data;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const id = j * W + i;
+    let r, g, b;
+    if (solid[id]) { r = 74; g = 80; b = 92; }
+    else {
+      const base = i >= DOOR_X ? 4 : 0;                         // corridor slightly brighter
+      r = 12 + base; g = 16 + base; b = 26 + base;
+      const sp = Math.min(1, Math.hypot(u[id], v[id]) / 4);
+      r += sp * 24; g += sp * 40; b += sp * 70;
+      const dd = Math.min(1, dye[id] * 0.5);
+      r += dd * 20; g += dd * 140; b += dd * 255;
+      const st = Math.min(1, stink[id] * 0.6);
+      r += st * 60; g += st * 255; b += st * 40;
+      const br = Math.min(1, breath[id] * 0.8);
+      r += br * 40; g += br * 240; b += br * 230;
+    }
+    const o = id * 4;
+    data[o] = r > 255 ? 255 : r;
+    data[o + 1] = g > 255 ? 255 : g;
+    data[o + 2] = b > 255 ? 255 : b;
+    data[o + 3] = 255;
+  }
+  offCtx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(off, 0, 0, W, H, 0, 0, cv.width, cv.height);
+  drawToilet(); drawDoor(); drawFan(); drawPerson();
+}
+
+/* ================= UI wiring ================= */
+const $ = (id) => document.getElementById(id);
+function resetFlow() {
+  u.fill(0); v.fill(0); u0.fill(0); v0.fill(0);
+  dye.fill(0); stink.fill(0); breath.fill(0);
+  dye0.fill(0); stink0.fill(0); breath0.fill(0);
+  p.fill(0); div.fill(0); curl.fill(0);
+  person.breathPhase = 0; person.fartT = 0;
+}
+function fart() { person.fartT = 0.9; }
+function syncUI() {
+  $('gapGroup').style.display = cfg.style === 'undercut' ? '' : 'none';
+  $('grilleGroup').style.display = cfg.style === 'grille' ? '' : 'none';
+  $('grilleOffGroup').style.display = cfg.style === 'grille' ? '' : 'none';
+}
+$('style').addEventListener('change', (e) => { cfg.style = e.target.value; rebuild(); syncUI(); });
+$('gap').addEventListener('input', (e) => { cfg.gapCm = +e.target.value; $('gapVal').textContent = cfg.gapCm + ' cm'; rebuild(); });
+$('open').addEventListener('input', (e) => { cfg.grilleOpen = +e.target.value / 100; $('openVal').textContent = e.target.value + ' %'; rebuild(); });
+$('off').addEventListener('input', (e) => { cfg.grilleOffCm = +e.target.value; $('offVal').textContent = cfg.grilleOffCm + ' cm'; rebuild(); });
+$('fx').addEventListener('input', (e) => { cfg.fanX = +e.target.value / 100; $('fxVal').textContent = e.target.value + ' %'; });
+$('fy').addEventListener('input', (e) => { cfg.fanY = +e.target.value / 100; $('fyVal').textContent = e.target.value + ' %'; });
+$('fan').addEventListener('input', (e) => { cfg.fan = +e.target.value / 100; $('fanVal').textContent = e.target.value + ' %'; });
+$('dye').addEventListener('change', (e) => { cfg.dyeOn = e.target.checked; });
+$('pause').addEventListener('click', () => { cfg.paused = !cfg.paused; $('pause').textContent = cfg.paused ? 'Resume' : 'Pause'; });
+$('reset').addEventListener('click', resetFlow);
+$('fartBtn').addEventListener('click', fart);
+document.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') fart(); });
+document.querySelectorAll('.presets button').forEach((b) => {
+  b.addEventListener('click', () => {
+    const p = b.dataset.p;
+    if (p === 'u') { cfg.style = 'undercut'; cfg.gapCm = 12; cfg.fan = 0.65; $('gap').value = 12; $('gapVal').textContent = '12 cm'; $('fan').value = 65; $('fanVal').textContent = '65 %'; }
+    else if (p === 'g') { cfg.style = 'grille'; cfg.grilleOpen = 0.45; cfg.grilleOffCm = 0; $('open').value = 45; $('openVal').textContent = '45 %'; $('off').value = 0; $('offVal').textContent = '0 cm'; }
+    else { cfg.style = 'sealed'; }
+    $('style').value = cfg.style;
+    rebuild(); syncUI();
+  });
+});
+// fan drag
+let dragging = false;
+function canvasPos(ev) {
+  const rc = cv.getBoundingClientRect();
+  const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rc.left;
+  const py = (ev.touches ? ev.touches[0].clientY : ev.clientY) - rc.top;
+  return { gx: px / rc.width * W, gy: py / rc.height * H };
+}
+cv.addEventListener('pointerdown', (ev) => {
+  const { gx, gy } = canvasPos(ev);
+  const f = fanPos();
+  if (Math.hypot(gx - f.x, gy - f.y) < 12) { dragging = true; cv.setPointerCapture(ev.pointerId); }
+});
+cv.addEventListener('pointermove', (ev) => {
+  if (!dragging) return;
+  const { gx, gy } = canvasPos(ev);
+  cfg.fanX = Math.max(0.05, Math.min(0.9, (gx - 4) / (DOOR_X - 7)));
+  cfg.fanY = Math.max(0.05, Math.min(0.95, (gy - 2) / (H - 4)));
+  $('fx').value = Math.round(cfg.fanX * 100); $('fxVal').textContent = Math.round(cfg.fanX * 100) + ' %';
+  $('fy').value = Math.round(cfg.fanY * 100); $('fyVal').textContent = Math.round(cfg.fanY * 100) + ' %';
+});
+cv.addEventListener('pointerup', () => { dragging = false; });
+
+/* ================= main loop ================= */
+function frame() {
+  requestAnimationFrame(frame);
+  if (!cfg.paused) for (let k = 0; k < SUB; k++) step();
+  render();
+  const m = measure();
+  $('dp').textContent = m.dp != null ? '−' + m.dp.toFixed(1) + ' Pa' : '—';
+  $('q').textContent = m.Qm3h.toFixed(0) + ' m³/h';
+  $('area').textContent = m.Acm2.toFixed(0) + ' cm²';
+  const tot = m.sr + m.sc;
+  $('stinkRoom').textContent = tot > 1e-6 ? (100 * m.sr / tot).toFixed(0) + '%' : '0%';
+  $('stinkCorr').textContent = tot > 1e-6 ? (100 * m.sc / tot).toFixed(0) + '%' : '0%';
+}
+rebuild(); syncUI(); resetFlow();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

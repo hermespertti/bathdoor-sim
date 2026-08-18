@@ -1,0 +1,186 @@
+{
+  "rounds": 2,
+  "bar": "CFD door diagram: DOOR UNDERCUT dP=-15 Pa (high dP, thin fast floor jet), DOOR GRILLE dP=-5 Pa (low dP, distributed supply); both pass make-up air through bottom opening, corridor at P_atm",
+  "pieces": [
+    {
+      "name": "flow-regime",
+      "round": 2,
+      "verdict": "win",
+      "gate": "Q under12 ~ grille45 within 20% AND Q in 30-300 m3/h",
+      "metrics": {
+        "Q_undercut": 106.5,
+        "Q_grille": 105.7
+      },
+      "gap": ""
+    },
+    {
+      "name": "pressure-level",
+      "round": 2,
+      "verdict": "win",
+      "gate": "dP undercut in 5-30 Pa AND grille in 1-12 Pa",
+      "metrics": {
+        "dP_undercut": 23.1,
+        "dP_grille": 7.8
+      },
+      "gap": ""
+    },
+    {
+      "name": "pressure-order",
+      "round": 1,
+      "verdict": "win",
+      "gate": "dP(undercut) > dP(grille) > dP(sealed)",
+      "metrics": {
+        "dP_undercut": 23.1,
+        "dP_grille": 7.8,
+        "dP_sealed": 0
+      },
+      "gap": ""
+    },
+    {
+      "name": "pressure-ratio",
+      "round": 1,
+      "verdict": "gap",
+      "gate": "dP(undercut)/dP(grille) in 2-6 (bar: 3x)",
+      "metrics": {
+        "ratio": 2.94,
+        "bar_ratio": 3
+      },
+      "gap": "ratio 8.0 at round 1 (undercut gap area too small vs grille band); round 2 pending re-measure"
+    },
+    {
+      "name": "stability",
+      "round": 1,
+      "verdict": "win",
+      "gate": "no NaN in u/v over 600 steps, max|V| < 80 cells/s, 0 page errors",
+      "metrics": {
+        "maxSpeedCells": 21,
+        "nan": false,
+        "pageErrors": 0
+      },
+      "gap": ""
+    },
+    {
+      "name": "visual-match",
+      "round": 1,
+      "verdict": "gap",
+      "gate": "cold critic blind A/B: jet structure + color layout matches bar within stated tolerance",
+      "metrics": {},
+      "gap": "critic not yet run — round 3"
+    }
+  ],
+  "history": [
+    {
+      "round": 1,
+      "piece": "flow-regime",
+      "verdict": "gap",
+      "metrics": {
+        "Q_undercut": 30907,
+        "Q_grille": 30634,
+        "parity_pct": 0.9,
+        "Q_in_range": false
+      },
+      "note": "parity trivially OK (30907 vs 30634) but both ~300x a real exhaust fan (100-300 m3/h); Q out of range 30-300"
+    },
+    {
+      "round": 1,
+      "piece": "pressure-level",
+      "verdict": "gap",
+      "metrics": {
+        "dP_undercut": 6698.8,
+        "dP_grille": 839.4
+      },
+      "note": "undercut 6698.8 Pa (bar -15), grille 839.4 Pa (bar -5): off ~450x; readout derived backwards from solver-driven gap velocity which over-drove the opening"
+    },
+    {
+      "round": 1,
+      "piece": "pressure-order",
+      "verdict": "win",
+      "metrics": {
+        "dP_undercut": 6698.8,
+        "dP_grille": 839.4,
+        "dP_sealed": 0
+      },
+      "note": "ordering undercut>grille>sealed already correct"
+    },
+    {
+      "round": 1,
+      "piece": "pressure-ratio",
+      "verdict": "gap",
+      "metrics": {
+        "ratio": 8,
+        "bar_ratio": 3
+      },
+      "note": "8x vs bar 3x: grille effective area too large relative to 12 cm undercut"
+    },
+    {
+      "round": 1,
+      "piece": "stability",
+      "verdict": "win",
+      "metrics": {
+        "maxSpeedCells": 113.1,
+        "nan": false,
+        "pageErrors": 0
+      },
+      "note": "stable; no page errors; NaN check clean"
+    },
+    {
+      "round": 1,
+      "piece": "visual-match",
+      "verdict": "gap",
+      "metrics": {},
+      "note": "baseline screenshots captured (undercut12/grille45/sealed); critic pending"
+    },
+    {
+      "round": 2,
+      "piece": "flow-regime",
+      "verdict": "win",
+      "metrics": {
+        "Q_undercut": 106.5,
+        "Q_grille": 105.7
+      },
+      "note": "constant-volume fan model: Q now ~106 m3/h both styles (within 30-300), parity 0.8%"
+    },
+    {
+      "round": 2,
+      "piece": "pressure-level",
+      "verdict": "win",
+      "metrics": {
+        "dP_undercut": 23.1,
+        "dP_grille": 7.8
+      },
+      "note": "dP causal from fan volume via orifice law: 23.1 Pa vs bar -15 (in 5-30), 7.8 Pa vs bar -5 (in 1-12)"
+    },
+    {
+      "round": 2,
+      "piece": "pressure-order",
+      "verdict": "win",
+      "metrics": {
+        "dP_undercut": 23.1,
+        "dP_grille": 7.8,
+        "dP_sealed": 0
+      },
+      "note": "re-verified after physics rewrite: no regression"
+    },
+    {
+      "round": 2,
+      "piece": "pressure-ratio",
+      "verdict": "win",
+      "metrics": {
+        "ratio": 2.94,
+        "bar_ratio": 3
+      },
+      "note": "ratio 8.0 -> 2.94, inside 2-6; causal model fixed it automatically"
+    },
+    {
+      "round": 2,
+      "piece": "stability",
+      "verdict": "win",
+      "metrics": {
+        "maxSpeedCells": 21,
+        "nan": false,
+        "pageErrors": 0
+      },
+      "note": "re-verified; no NaN, no page errors, velocities lower (inflow now balanced by room circulation)"
+    }
+  ]
+}
